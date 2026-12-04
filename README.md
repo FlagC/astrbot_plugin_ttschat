@@ -4,10 +4,10 @@
 
 ## 功能
 
-- 调用 `/v1/audio/speech`，接收 WAV 音频并保存到插件数据目录。
+- 调用 `/speech_tone`，接收 WAV 音频并保存到插件数据目录。
 - 通过 AstrBot 的 `Record` 组件发送语音，QQ 所需的格式转换和上传由平台适配器处理。
 - 提供 `send_japanese_voice` 工具，由聊天模型传入日文台词并触发生成。
-- 通过配置选择 `saki`、`kotone`、`lilja`、`misuzu` 四种音色，自动拼接 LoRA 和参考音频路径。
+- 通过配置选择 `saki`、`kotone`、`lilja`、`misuzu` 四种音色，服务端根据音色名称选择 LoRA 和参考音频。
 - 提供 `/chat_test` 指令，独立测试语音生成和发送。
 
 插件作为 HTTP 客户端运行，不加载模型，不需要在 AstrBot 容器中安装 Torch 或存放模型权重。
@@ -44,12 +44,11 @@ E:/AI-Bot/AstrBot/data/plugins/astrbot_plugin_ttschat/
 {
   "host": "host.docker.internal",
   "port": "8088",
-  "tone": "saki",
-  "lora_path": "E:/IrodoriTTS"
+  "tone": "saki"
 }
 ```
 
-TTS Server 需监听 `0.0.0.0:8088`。容器内的 `localhost` 指向容器自身，不能用于访问 Windows 上的 TTS。
+当前 Docker Desktop 部署访问宿主机上监听 `127.0.0.1:8088` 的 TTS Server。容器内的 `localhost` 指向容器自身，不能用于访问 Windows 上的 TTS。
 
 如果容器无法解析 `host.docker.internal`，在 AstrBot 的 Compose 服务配置中补充：
 
@@ -75,14 +74,13 @@ docker exec astrbot python -c "import urllib.request; print(urllib.request.urlop
 | `host` | TTS 主机名或 IP，不含协议和端口 | `host.docker.internal` |
 | `port` | TTS HTTP 端口 | `8088` |
 | `tone` | 当前音色 | `saki` |
-| `lora_path` | TTS Server 所在机器上的角色目录根路径 | `E:/IrodoriTTS` |
 
 在 AstrBot 插件设置中修改并保存，必要时重新加载插件。
 
-当前代码按固定规则生成路径：
+在 TTS Server 的配置中用 `IRODORI_LORA_ROOT` 指定角色目录根路径。服务端启动时扫描这些目录，可用 `GET /tone_check?tone=saki` 检查预设是否已注册。
 
 ```text
-<lora_path>/
+<IRODORI_LORA_ROOT>/
 ├── saki_lora/
 ├── kotone_lora/
 ├── lilja_lora/
@@ -97,7 +95,7 @@ docker exec astrbot python -c "import urllib.request; print(urllib.request.urlop
 
 每个角色目录都使用上述 `small` 和 `reference` 结构。当前固定引用前四个 WAV，必须准备齐全；额外文件不会自动加入请求。基础模型应与对应 LoRA 匹配。
 
-这些路径由 **TTS Server** 读取，所以填写宿主机路径即可，不需要把 LoRA 或参考音频挂载到 AstrBot 容器。
+这些路径由 **TTS Server** 读取，插件配置只填写音色名称。
 
 ## 使用方法
 
